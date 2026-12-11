@@ -1,15 +1,22 @@
 import { Column, Row, Table, columnTotal } from './table-model';
 
-/** Formats a total like the column's own cells look ("Rp12.000.000", "$1,250.00", "1.500"). */
-export function formatTotal(table: Table, colPos: number): string {
-  const total = columnTotal(table, colPos);
+/**
+ * Formats a number like the column's own cells look ("Rp12.000.000", "$1,250.00", "1.500").
+ * `affixes: false` leaves out the currency prefix / suffix (used in filter chips).
+ */
+export function formatLike(table: Table, colPos: number, value: number, affixes = true): string {
   const sample = table.rows.map((r) => r.display[colPos]).find((d) => /\d/.test(d ?? '')) ?? '';
   const prefix = /^[^\d-]*/.exec(sample)?.[0] ?? '';
   const suffix = /[^\d]*$/.exec(sample)?.[0] ?? '';
   const dotThousands = /\d\.\d{3}(?!\d)/.test(sample) || /,\d{1,2}$/.test(sample.replace(suffix, ''));
-  const decimals = Number.isInteger(total) ? 0 : 2;
-  const n = total.toLocaleString(dotThousands ? 'id-ID' : 'en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-  return `${prefix}${n}${suffix}`;
+  const decimals = Number.isInteger(value) ? 0 : 2;
+  const n = value.toLocaleString(dotThousands ? 'id-ID' : 'en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  return affixes ? `${prefix}${n}${suffix}` : n;
+}
+
+/** Formats a column total. Pass `rows` to total only some rows (the filtered list); the format is still taken from the whole table. */
+export function formatTotal(table: Table, colPos: number, rows: Row[] = table.rows): string {
+  return formatLike(table, colPos, columnTotal({ ...table, rows }, colPos));
 }
 
 /** Column positions used for the list cards: title, subtitle, amount, photo. */

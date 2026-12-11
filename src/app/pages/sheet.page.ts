@@ -1,21 +1,24 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import {
-  IonBackButton, IonButton, IonButtons, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonRefresher,
-  IonRefresherContent, IonSegment, IonSegmentButton, IonSkeletonText, IonTitle, IonToolbar, ModalController,
+  IonBackButton, IonButton, IonButtons, IonChip, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonRefresher,
+  IonRefresherContent, IonSearchbar, IonSegment, IonSegmentButton, IonSkeletonText, IonTitle, IonToolbar, ModalController,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
-import { add, cameraOutline, cloudOfflineOutline, eyeOutline, refreshOutline, settingsOutline } from 'ionicons/icons';
+import { add, cameraOutline, closeCircle, cloudOfflineOutline, eyeOutline, optionsOutline, refreshOutline, settingsOutline } from 'ionicons/icons';
 import { SheetStore } from '../core/sheet-store.service';
 import { cardLayout, formatTotal } from '../core/format';
+import { ListFilter } from '../core/list-filter.service';
+import { Condition, chipLabel, filterRows, isFiltering } from '../core/row-filter';
 import { Row } from '../core/table-model';
+import { FilterModal } from './filter.modal';
 import { SettingsModal } from './settings.modal';
 
 @Component({
   selector: 'app-sheet',
   imports: [
     IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonBackButton, IonIcon, IonContent, IonSegment, IonSegmentButton,
-    IonFab, IonFabButton, IonRefresher, IonRefresherContent, IonSkeletonText,
+    IonFab, IonFabButton, IonRefresher, IonRefresherContent, IonSkeletonText, IonSearchbar, IonChip,
   ],
   template: `
     <ion-header>
@@ -36,6 +39,29 @@ import { SettingsModal } from './settings.modal';
           </ion-segment>
         </ion-toolbar>
       }
+      <ion-toolbar class="search">
+        <div class="search-row">
+          <ion-searchbar [value]="filters.search()" [placeholder]="placeholder()" [debounce]="250" showClearButton="always" [animated]="false"
+            enterkeyhint="search" [disabled]="!hasRows()" (ionInput)="filters.search.set($any($event.detail.value) ?? '')"
+            (keyup.enter)="blurSearch($event)"></ion-searchbar>
+          <ion-button class="filter-btn" [class.on]="conditions().length > 0" fill="outline" [disabled]="!hasRows()" (click)="openFilter()"
+            [attr.aria-label]="conditions().length ? 'Filter, ' + conditions().length + ' active' : 'Filter'">
+            <ion-icon slot="start" name="options-outline"></ion-icon>Filter
+            @if (conditions().length) { <span class="fbadge">{{ conditions().length }}</span> }
+          </ion-button>
+        </div>
+        @if (conditions().length) {
+          <div class="chips">
+            @for (c of conditions(); track c.col) {
+              <ion-chip (click)="openFilter(c.col)">
+                <span class="chip-text">{{ chipText(c) }}</span>
+                <ion-icon name="close-circle" [attr.aria-label]="'Remove filter ' + c.header" role="button" (click)="removeCondition(c.col, $event)"></ion-icon>
+              </ion-chip>
+            }
+            <ion-button fill="clear" size="small" color="primary" class="clear-all" (click)="clearAll()">Clear all</ion-button>
+          </div>
+        }
+      </ion-toolbar>
     </ion-header>
     <ion-content>
       <ion-refresher slot="fixed" (ionRefresh)="store.reload().then(() => $any($event.target).complete())">
@@ -58,16 +84,20 @@ import { SettingsModal } from './settings.modal';
       }
 
       @if (table(); as t) {
-        @if (totals().length) {
-          <div class="summary">
-            @for (s of totals(); track s.label; let first = $first) {
-              <div class="sum" [class.main]="first">
-                <span class="label">Total · {{ s.label }}</span>
-                <span class="value">{{ s.value }}</span>
-              </div>
-            }
-            <span class="count">{{ t.rows.length }} {{ t.rows.length === 1 ? 'row' : 'rows' }}</span>
-          </div>
+        @if (shown().length) {
+          @if (totals().length) {
+            <div class="summary">
+              @for (s of totals(); track s.label; let first = $first) {
+                <div class="sum" [class.main]="first">
+                  <span class="label">Total · {{ s.label }}</span>
+                  <span class="value">{{ s.value }}</span>
+                </div>
+              }
+              <span class="count" [class.active]="active()" aria-live="polite">{{ countText() }}</span>
+            </div>
+          } @else if (active()) {
+            <p class="filter-count" aria-live="polite">{{ countText() }}</p>
+          }
         }
         <div class="list">
           @for (r of rowsNewestFirst(); track r.rowIndex) {
@@ -85,7 +115,12 @@ import { SettingsModal } from './settings.modal';
               </span>
             </button>
           } @empty {
-            <p class="empty-state">No rows yet{{ store.canEdit() ? '. Tap Add row to create one.' : '.' }}</p>
+            @if (t.rows.length === 0) {
+              <p class="empty-state">No rows yet{{ store.canEdit() ? '. Tap Add row to create one.' : '.' }}</p>
+            } @else {
+              <p class="empty-state">{{ noMatchText() }}</p>
+              <div class="center"><ion-button fill="outline" color="dark" class="clear-btn" (click)="clearAll()">Clear all</ion-button></div>
+            }
           }
         </div>
       } @else if (store.loading()) {
@@ -111,6 +146,22 @@ import { SettingsModal } from './settings.modal';
     .sum .value { font-size: 16px; font-weight: 600; }
     .sum.main .value { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
     .count { margin-left: auto; font-size: 13px; color: #b9c4be; }
+    .count.active { color: #fff; font-weight: 600; }
+    .filter-count { margin: 12px 16px 0; font-size: 13px; color: var(--muted); }
+    ion-toolbar.search { --padding-start: 16px; --padding-end: 16px; --padding-top: 4px; --padding-bottom: 8px; }
+    .search-row { display: flex; gap: 8px; align-items: center; }
+    ion-searchbar { flex: 1; padding: 0; height: 44px; --background: #fff; --border-radius: 12px; --box-shadow: 0 0 0 1px var(--line); --placeholder-color: var(--muted); --icon-color: var(--muted); }
+    .filter-btn { height: 44px; margin: 0; --border-radius: 12px; --padding-start: 12px; --padding-end: 12px; text-transform: none; font-weight: 600; font-size: 14px; --background: #fff; --border-color: var(--line); --border-width: 1px; --color: var(--ink); }
+    .filter-btn.on { --background: var(--green-soft); --border-color: var(--ion-color-primary); --color: #0a5c3b; }
+    .fbadge { min-width: 20px; height: 20px; border-radius: 10px; font-size: 12px; margin-left: 6px; padding: 3px 6px; box-sizing: border-box; background: var(--ion-color-primary); color: #fff; text-align: center; line-height: 14px; }
+    .chips { display: flex; gap: 8px; align-items: center; padding-top: 8px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    ion-chip { margin: 0; height: 32px; flex-shrink: 0; --background: var(--green-soft); --color: #0a5c3b; font-size: 13px; font-weight: 500; max-width: 240px; }
+    .chip-text { overflow: hidden; text-overflow: ellipsis; }
+    ion-chip ion-icon { font-size: 18px; }
+    .clear-all { flex-shrink: 0; text-transform: none; }
+    .center { display: flex; justify-content: center; }
+    .clear-btn { --border-radius: 12px; text-transform: none; }
     .list { padding: 8px 16px 110px; display: flex; flex-direction: column; gap: 8px; }
     .row { padding: 14px; display: flex; gap: 12px; text-align: left; width: 100%; font: inherit; color: inherit; }
     .text { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -126,18 +177,47 @@ export class SheetPage {
   store = inject(SheetStore);
   private router = inject(Router);
   private modals = inject(ModalController);
+  filters = inject(ListFilter);
+  private content = viewChild(IonContent);
 
   table = this.store.table;
   layout = computed(() => cardLayout(this.table()?.columns ?? []));
-  rowsNewestFirst = computed(() => [...(this.table()?.rows ?? [])].reverse());
+  conditions = this.filters.conditions;
+  hasRows = computed(() => (this.table()?.rows.length ?? 0) > 0);
+  active = computed(() => isFiltering({ search: this.filters.search(), conditions: this.conditions() }));
+  /** Rows that pass the search and the filter, in sheet order. */
+  shown = computed(() => {
+    const t = this.table();
+    return t ? filterRows(t, this.layout(), { search: this.filters.search(), conditions: this.conditions() }) : [];
+  });
+  rowsNewestFirst = computed(() => [...this.shown()].reverse());
   totals = computed(() => {
     const t = this.table();
     if (!t) return [];
+    const rows = this.shown();
     return t.columns
       .map((c, i) => ({ c, i }))
       .filter(({ c }) => c.type === 'number')
       .slice(0, 3)
-      .map(({ c, i }) => ({ label: c.header, value: formatTotal(t, i) }));
+      .map(({ c, i }) => ({ label: c.header, value: formatTotal(t, i, rows) }));
+  });
+  countText = computed(() => {
+    const n = this.shown().length;
+    const all = this.table()?.rows.length ?? 0;
+    const unit = (this.active() ? all : n) === 1 ? 'row' : 'rows';
+    return this.active() ? `${n} of ${all} ${unit}` : `${n} ${unit}`;
+  });
+  placeholder = computed(() => {
+    const t = this.table();
+    const l = this.layout();
+    const names = [l.title, l.subtitle, l.extra, l.amount].filter((p): p is number => p !== null).map((p) => t?.columns[p]?.header).filter(Boolean);
+    return names.length ? `Search ${names.join(', ')}` : 'Search rows';
+  });
+  noMatchText = computed(() => {
+    const q = this.filters.search().trim();
+    const f = this.conditions().length > 0;
+    if (q && f) return `No rows match "${q}" with these filters.`;
+    return q ? `No rows match "${q}".` : 'No rows match these filters.';
   });
   cachedLabel = computed(() => {
     const at = this.store.cachedAt();
@@ -145,7 +225,7 @@ export class SheetPage {
   });
 
   constructor() {
-    addIcons({ add, cameraOutline, cloudOfflineOutline, eyeOutline, refreshOutline, settingsOutline });
+    addIcons({ add, cameraOutline, closeCircle, cloudOfflineOutline, eyeOutline, optionsOutline, refreshOutline, settingsOutline });
   }
 
   ionViewWillEnter() {
@@ -162,6 +242,42 @@ export class SheetPage {
 
   addRow() {
     this.router.navigate(['/sheet', this.id(), 'new']);
+  }
+
+  chipText(c: Condition): string {
+    const t = this.table();
+    return t ? chipLabel(t, c) : c.header;
+  }
+
+  blurSearch(e: Event) {
+    (e.target as HTMLIonSearchbarElement).getInputElement().then((i) => i.blur());
+  }
+
+  removeCondition(col: number, e: Event) {
+    e.stopPropagation();
+    this.filters.conditions.update((l) => l.filter((c) => c.col !== col));
+  }
+
+  clearAll() {
+    this.filters.clear();
+  }
+
+  async openFilter(focusCol: number | null = null) {
+    const t = this.table();
+    if (!t) return;
+    const m = await this.modals.create({
+      component: FilterModal,
+      componentProps: {
+        table: t, layout: this.layout(), conditions: this.conditions(), search: this.filters.search(),
+        tabTitle: this.store.tab()?.title ?? '', focusCol,
+      },
+    });
+    await m.present();
+    const { data, role } = await m.onWillDismiss<Condition[]>();
+    if (role === 'apply' && data) {
+      this.filters.conditions.set(data);
+      this.content()?.scrollToTop(0);
+    }
   }
 
   async settings() {

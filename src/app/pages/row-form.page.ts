@@ -10,6 +10,7 @@ import { cameraOutline, close, documentOutline, imagesOutline } from 'ionicons/i
 import { SheetStore, RowChangedError, errorText } from '../core/sheet-store.service';
 import { DriveService } from '../core/drive.service';
 import { PhotoService } from '../core/photo.service';
+import { ListFilter } from '../core/list-filter.service';
 import { toCell } from '../core/input';
 import { Column, driveFileId, serialToIso } from '../core/table-model';
 
@@ -130,6 +131,7 @@ export class RowFormPage {
   private router = inject(Router);
   private loading = inject(LoadingController);
   private toasts = inject(ToastController);
+  private listFilter = inject(ListFilter);
 
   today = new Date().toISOString().slice(0, 10);
   isNew = computed(() => this.rowParam() === undefined);
@@ -220,7 +222,9 @@ export class RowFormPage {
         await this.store.updateRow(row, values);
       }
       await this.router.navigate(['/sheet', this.id()], { replaceUrl: true });
-      this.toast(this.isNew() ? 'Row added' : 'Row saved');
+      const idx = this.isNew() ? this.store.table()?.lastDataRowIndex : this.rowIndex();
+      const hidden = idx !== undefined && idx !== null && this.listFilter.hidesRow(idx);
+      this.toast((this.isNew() ? 'Row added' : 'Row saved') + (hidden ? '. Hidden by your filters.' : ''));
     } catch (e) {
       this.toast(errorText(e), true);
       if (e instanceof RowChangedError) await this.router.navigate(['/sheet', this.id()], { replaceUrl: true });
