@@ -23,6 +23,9 @@ jobs:
           java-version: 21
 
       - uses: android-actions/setup-android@v3
+        with:
+          # the old "tools" package no longer exists in the SDK repository
+          packages: platform-tools
 
       - run: npm ci
 
