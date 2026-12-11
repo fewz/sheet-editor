@@ -1,0 +1,72 @@
+@use '@ionic/angular/css/core.css';
+@use '@ionic/angular/css/normalize.css';
+@use '@ionic/angular/css/structure.css';
+@use '@ionic/angular/css/typography.css';
+@use '@ionic/angular/css/padding.css';
+@use '@ionic/angular/css/flex-utils.css';
+@use '@ionic/angular/css/display.css';
+
+/* Colours from the UI design: ground #F6F7F5, ink #16201B, green #0F7B4F, amber for view-only. */
+:root {
+  --ion-font-family: Inter, Roboto, system-ui, sans-serif;
+  --ion-background-color: #f6f7f5;
+  --ion-text-color: #16201b;
+  --ion-color-primary: #0f7b4f;
+  --ion-color-primary-rgb: 15, 123, 79;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #0a5c3b;
+  --ion-color-primary-tint: #27885f;
+  --ion-color-danger: #a3261a;
+  --ion-color-danger-rgb: 163, 38, 26;
+  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade: #8f2117;
+  --ion-color-danger-tint: #ac3c31;
+  --ion-color-medium: #5a6660;
+  --ion-toolbar-background: #f6f7f5;
+  --ion-item-background: #ffffff;
+  --muted: #5a6660;
+  --line: #e3e7e4;
+  --ink: #16201b;
+  --green-soft: #e5f2eb;
+  --amber-bg: #fff1d6;
+  --amber-ink: #7a4b00;
+  --red-bg: #fdecea;
+  --red-ink: #7e1d13;
+}
+
+ion-toolbar {
+  --border-width: 0 !important;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.badge {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 6px;
+  &.edit { background: var(--green-soft); color: #0a5c3b; }
+  &.view { background: var(--amber-bg); color: var(--amber-ink); }
+}
+
+.banner {
+  margin: 12px 16px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  &.view { background: var(--amber-bg); color: var(--amber-ink); }
+  &.error { background: var(--red-bg); color: var(--red-ink); }
+}
+
+.muted { color: var(--muted); }
+.empty-state { text-align: center; color: var(--muted); padding: 48px 24px; font-size: 14px; }
