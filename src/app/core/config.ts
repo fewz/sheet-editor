@@ -4,7 +4,7 @@
  * has to exist in Google Cloud with this app's package name + signing SHA-1.
  * Client IDs are not secrets, so it is fine to commit it. See docs/google-cloud-setup.md.
  */
-export const GOOGLE_WEB_CLIENT_ID = 'REPLACE_ME.apps.googleusercontent.com';
+export const GOOGLE_WEB_CLIENT_ID = '712348549822-3k4o4jgejephi9dvb3vdmpat870pn248.apps.googleusercontent.com';
 
 /**
  * spreadsheets: read and write cells.

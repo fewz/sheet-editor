@@ -2,16 +2,19 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { AuthService } from './core/auth.service';
 
+// inject() only works before the first await, so take both services up front.
 const signedIn: CanActivateFn = async () => {
   const auth = inject(AuthService);
+  const router = inject(Router);
   await auth.init();
-  return auth.signedIn || inject(Router).parseUrl('/login');
+  return auth.signedIn || router.parseUrl('/login');
 };
 
 const signedOut: CanActivateFn = async () => {
   const auth = inject(AuthService);
+  const router = inject(Router);
   await auth.init();
-  return !auth.signedIn || inject(Router).parseUrl('/sheets');
+  return !auth.signedIn || router.parseUrl('/sheets');
 };
 
 export const routes: Routes = [
