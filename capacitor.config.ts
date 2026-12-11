@@ -1,8 +1,8 @@
-import type { CapacitorConfig } from '@capacitor/cli';
+﻿import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.fewz.sheeteditor',
-  appName: 'sheet-editor',
+  appName: 'Sheet Editor',
   webDir: 'www'
 };
 
