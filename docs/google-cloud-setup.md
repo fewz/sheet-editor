@@ -52,6 +52,8 @@ In the repo: **Settings → Secrets and variables → Actions**.
 | `ANDROID_KEYSTORE_PASSWORD` | your keystore password |
 | `ANDROID_KEY_ALIAS` | `sheeteditor` |
 | `ANDROID_KEY_PASSWORD` | your key password (same as above if you used one password) |
+| `MAIL_USERNAME` | your Gmail address; the release email is sent from and to it |
+| `MAIL_PASSWORD` | a Gmail [App Password](https://myaccount.google.com/apppasswords) (needs 2-Step Verification), not your normal password |
 
 Make the base64 text:
 
@@ -69,6 +71,17 @@ base64 -w0 sheet-editor.jks
 1. **Actions → Android APK → Run workflow** (it also runs on every push to `main`).
 2. When it is green, open the run and download **sheet-editor-apk**. Unzip it.
 3. Copy the `.apk` to your phone and open it. Android asks to allow installs from that app once.
+
+### Release a version
+
+Push a tag that starts with `v`:
+
+```powershell
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+The workflow builds the APK, publishes it under **Releases** and emails you the download link. The repository is public, so anyone can download a released APK. The newest one is always at <https://github.com/fewz/sheet-editor/releases/latest/download/sheet-editor.apk>.
 
 ## If sign-in fails
 

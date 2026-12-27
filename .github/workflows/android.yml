@@ -3,6 +3,7 @@ name: Android APK
 on:
   push:
     branches: [main]
+    tags: ['v*'] # a version tag also publishes a release and emails its download link
   pull_request:
   workflow_dispatch:
 
@@ -60,9 +61,70 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon
+          APP_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then export APP_VERSION_NAME="${GITHUB_REF_NAME#v}"; fi
+          ./gradlew assembleRelease --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
           name: sheet-editor-apk
           path: android/app/build/outputs/apk/release/*.apk
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub release
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sheet-editor-apk
+
+      - name: Publish the APK as a GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Without the signing key Gradle names it app-release-unsigned.apk, which phones refuse to install.
+          if [ ! -f app-release.apk ]; then
+            echo "::error::No signed APK found. Check the ANDROID_KEYSTORE_* secrets."
+            exit 1
+          fi
+          mv app-release.apk sheet-editor.apk
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" sheet-editor.apk --clobber
+          else
+            gh release create "$TAG" sheet-editor.apk --verify-tag --title "Sheet Editor $TAG" --generate-notes
+          fi
+
+      - name: Email the download link
+        env:
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          PAGE: ${{ github.server_url }}/${{ github.repository }}/releases
+        run: |
+          if [ -z "$MAIL_USERNAME" ] || [ -z "$MAIL_PASSWORD" ]; then
+            echo "::error::The release is published, but no email was sent: set the MAIL_USERNAME and MAIL_PASSWORD secrets (docs/google-cloud-setup.md)."
+            exit 1
+          fi
+          {
+            echo "From: Sheet Editor <$MAIL_USERNAME>"
+            echo "To: <$MAIL_USERNAME>"
+            echo "Subject: Sheet Editor $TAG siap diunduh"
+            echo "Date: $(date -R)"
+            echo "MIME-Version: 1.0"
+            echo "Content-Type: text/plain; charset=utf-8"
+            echo
+            echo "APK Sheet Editor $TAG sudah jadi."
+            echo
+            echo "Unduh: $PAGE/download/$TAG/sheet-editor.apk"
+            echo "Catatan rilis: $PAGE/tag/$TAG"
+          } > mail.txt
+          # Config on stdin keeps the password out of the process list.
+          printf 'user = "%s:%s"\n' "$MAIL_USERNAME" "${MAIL_PASSWORD// /}" |
+            curl --silent --show-error --fail --config - --url smtps://smtp.gmail.com:465 \
+              --mail-from "$MAIL_USERNAME" --mail-rcpt "$MAIL_USERNAME" --upload-file mail.txt --crlf
