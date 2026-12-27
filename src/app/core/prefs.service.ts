@@ -6,6 +6,8 @@ export interface SheetSettings {
   headerRows: Record<string, number>;
   photoFolderId: string | null;
   photoFolderName: string | null;
+  /** The user chose the sheet's own folder over the laundry folder. */
+  useSheetFolder?: boolean;
 }
 
 const EMPTY: SheetSettings = { headerRows: {}, photoFolderId: null, photoFolderName: null };

@@ -3,6 +3,7 @@ import {
   IonButton, IonButtons, IonContent, IonHeader, IonItem, IonLabel, IonList, IonListHeader, IonNote, IonSearchbar,
   IonSelect, IonSelectOption, IonTitle, IonToolbar, ModalController,
 } from '@ionic/angular';
+import { LAUNDRY_PHOTO_FOLDER } from '../core/config';
 import { DriveFolder, DriveService } from '../core/drive.service';
 import { SheetStore, errorText } from '../core/sheet-store.service';
 
@@ -39,7 +40,10 @@ import { SheetStore, errorText } from '../core/sheet-store.service';
             <p>New photos are uploaded here. Share this folder with the same people as the sheet, or they won't see the photos.</p>
           </ion-label>
         </ion-item>
-        @if (store.settings()?.photoFolderId) {
+        @if (store.isLaundry() && store.photoFolder().id !== laundryFolder.id) {
+          <ion-item button (click)="useLaundryFolder()"><ion-label color="primary">Use {{ laundryFolder.name }}</ion-label></ion-item>
+        }
+        @if (store.photoFolder().name !== null) {
           <ion-item button (click)="useSheetFolder()"><ion-label color="primary">Use the sheet's own folder</ion-label></ion-item>
         }
         <ion-item lines="none">
@@ -58,6 +62,7 @@ export class SettingsModal implements OnInit {
   private drive = inject(DriveService);
   private modals = inject(ModalController);
 
+  laundryFolder = LAUNDRY_PHOTO_FOLDER;
   rowChoices = Array.from({ length: 20 }, (_, i) => i + 1);
   folders = signal<DriveFolder[]>([]);
   folderError = signal<string | null>(null);
@@ -83,8 +88,7 @@ export class SettingsModal implements OnInit {
   }
 
   folderName() {
-    const s = this.store.settings();
-    return s?.photoFolderId ? (s.photoFolderName ?? 'Chosen folder') : `${this.sheetFolderName()} (the sheet's folder)`;
+    return this.store.photoFolder().name ?? `${this.sheetFolderName()} (the sheet's folder)`;
   }
 
   async setHeader(v: unknown) {
@@ -116,7 +120,12 @@ export class SettingsModal implements OnInit {
 
   async useSheetFolder() {
     const s = this.store.settings();
-    if (s) await this.store.saveSettings({ ...s, photoFolderId: null, photoFolderName: null });
+    if (s) await this.store.saveSettings({ ...s, photoFolderId: null, photoFolderName: null, useSheetFolder: true });
+  }
+
+  async useLaundryFolder() {
+    const s = this.store.settings();
+    if (s) await this.store.saveSettings({ ...s, photoFolderId: null, photoFolderName: null, useSheetFolder: false });
   }
 
   close() {

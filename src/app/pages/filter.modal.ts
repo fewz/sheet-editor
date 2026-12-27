@@ -5,8 +5,8 @@ import {
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { add, calendarOutline, close } from 'ionicons/icons';
-import { parseNumber } from '../core/input';
-import { CardLayout } from '../core/format';
+import { numberText, onNumberInput, parseNumber } from '../core/input';
+import { CardLayout, decimalSeparator } from '../core/format';
 import {
   Condition, ConditionKind, choiceOptions, conditionKind, filterRows, isFiltering, isoToSerial,
 } from '../core/row-filter';
@@ -31,17 +31,6 @@ interface Check {
   minBad: boolean;
   maxBad: boolean;
   dateBad: boolean;
-}
-
-/** A number as text the user can edit and parseNumber reads back to the same value. */
-function numberText(n: number | null): string {
-  if (n === null) return '';
-  const s = String(n);
-  return /^-?\d{1,3}\.\d{3}$/.test(s) ? s + '0' : s; // "123.456" would be read as 123456 (thousands)
-}
-
-function parsedOrNull(s: string): number | null {
-  return s.trim() === '' ? null : parseNumber(s);
 }
 
 /**
@@ -94,10 +83,10 @@ function parsedOrNull(s: string): number | null {
               @case ('number') {
                 <div class="range">
                   <ion-input fill="outline" inputmode="decimal" placeholder="Min" [value]="d.min" [class.ion-invalid]="c.minBad" [class.ion-touched]="c.minBad"
-                    aria-label="Minimum" (ionInput)="patch(d.col, { min: $any($event.detail.value) ?? '' })"></ion-input>
+                    aria-label="Minimum" (ionInput)="patch(d.col, { min: onNumberInput($event, dec(d.col)) })"></ion-input>
                   <span class="dash">–</span>
                   <ion-input fill="outline" inputmode="decimal" placeholder="Max" [value]="d.max" [class.ion-invalid]="c.maxBad" [class.ion-touched]="c.maxBad"
-                    aria-label="Maximum" (ionInput)="patch(d.col, { max: $any($event.detail.value) ?? '' })"></ion-input>
+                    aria-label="Maximum" (ionInput)="patch(d.col, { max: onNumberInput($event, dec(d.col)) })"></ion-input>
                 </div>
               }
               @case ('date') {
@@ -242,6 +231,20 @@ export class FilterModal implements OnInit {
     if (this.focusCol !== null) setTimeout(() => this.reveal(this.focusCol!, false), 350);
   }
 
+  onNumberInput = onNumberInput;
+
+  dec(col: number) {
+    return decimalSeparator(this.table, col);
+  }
+
+  private parsed(col: number, s: string): number | null {
+    return s.trim() === '' ? null : parseNumber(s, this.dec(col));
+  }
+
+  private numberText(col: number, n: number | null): string {
+    return n === null ? '' : numberText(n, this.dec(col));
+  }
+
   header(col: number): string {
     return this.table.columns[col].header;
   }
@@ -264,8 +267,8 @@ export class FilterModal implements OnInit {
   check(d: Draft): Check {
     const none: Check = { msg: null, minBad: false, maxBad: false, dateBad: false };
     if (d.kind === 'number') {
-      const min = parsedOrNull(d.min);
-      const max = parsedOrNull(d.max);
+      const min = this.parsed(d.col, d.min);
+      const max = this.parsed(d.col, d.max);
       const minBad = d.min.trim() !== '' && min === null;
       const maxBad = d.max.trim() !== '' && max === null;
       if (minBad || maxBad) return { ...none, msg: 'Enter a number.', minBad, maxBad };
@@ -341,7 +344,7 @@ export class FilterModal implements OnInit {
     switch (c.kind) {
       case 'text': return { ...d, text: c.text };
       case 'choice': return { ...d, values: [...c.values] };
-      case 'number': return { ...d, min: numberText(c.min), max: numberText(c.max) };
+      case 'number': return { ...d, min: this.numberText(c.col, c.min), max: this.numberText(c.col, c.max) };
       case 'date': return { ...d, from: c.from === null ? null : serialToIso(c.from), to: c.to === null ? null : serialToIso(c.to) };
       case 'boolean': return { ...d, bool: c.value };
       case 'photo': return { ...d, has: c.has };
@@ -359,8 +362,8 @@ export class FilterModal implements OnInit {
         return { cond: d.values.length ? { ...base, kind: 'choice', values: d.values } : null };
       case 'number': {
         if (this.check(d).msg) return { cond: null };
-        const min = parsedOrNull(d.min);
-        const max = parsedOrNull(d.max);
+        const min = this.parsed(d.col, d.min);
+        const max = this.parsed(d.col, d.max);
         return { cond: min === null && max === null ? null : { ...base, kind: 'number', min, max } };
       }
       case 'date': {

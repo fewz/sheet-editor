@@ -105,15 +105,21 @@ export class DriveService {
   }
 
   /** Uploads a JPEG into the folder and returns its Drive link (same style as links pasted from Drive). */
-  async uploadPhoto(blob: Blob, name: string, folderId: string | null): Promise<{ id: string; link: string }> {
+  async uploadPhoto(
+    blob: Blob,
+    name: string,
+    folderId: string | null,
+    onProgress: (fraction: number) => void,
+  ): Promise<{ id: string; link: string }> {
     const meta: Record<string, unknown> = { name, mimeType: blob.type || 'image/jpeg' };
     if (folderId) meta['parents'] = [folderId];
     const form = new FormData();
     form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
     form.append('file', blob);
-    const res = await this.api.json<{ id: string; webViewLink?: string }>(
+    const res = await this.api.upload<{ id: string; webViewLink?: string }>(
       'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink&supportsAllDrives=true',
-      { method: 'POST', body: form },
+      form,
+      onProgress,
     );
     return { id: res.id, link: res.webViewLink ?? `https://drive.google.com/file/d/${res.id}/view?usp=drivesdk` };
   }

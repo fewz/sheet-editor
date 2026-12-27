@@ -27,4 +27,5 @@ npx cap sync android        # then open android/ in Android Studio, or let GitHu
 - `src/app/core/sheets.service.ts`, `drive.service.ts`: Google Sheets and Drive REST calls.
 - `src/app/core/sheet-store.service.ts`: the open sheet, tab loading, offline cache, add/edit/delete with the row check.
 - `src/app/core/auth.service.ts`: Google sign-in via `@capgo/capacitor-social-login` (needs the modified `MainActivity`).
+- `src/app/core/photo-folder.ts`: which Drive folder new photos go to (laundry sheets use the folder in `config.ts` unless sheet settings say otherwise).
 - `src/app/pages/`: screens (sign in, sheet list, rows, row detail, add/edit form, sheet settings).

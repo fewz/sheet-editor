@@ -19,6 +19,7 @@ const laundry: RawCell[][] = [
 
 describe('buildTable on the laundry sheet', () => {
   const table = buildTable(laundry);
+  it('keeps the title above the table', () => expect(table.title).toMatch(/laundry/i));
   it('skips the title and finds headers on row 3', () => expect(table.headerRowIndex).toBe(2));
   it('stops the table at the first empty header (A:E, not H)', () => {
     expect(table.columns.map((c) => c.letter)).toEqual(['A', 'B', 'C', 'D', 'E']);

@@ -47,6 +47,34 @@ export class GoogleApi {
     return (await res.json()) as T;
   }
 
+  /** Like json(), for a file upload. Uses XMLHttpRequest because fetch() cannot report upload progress (0..1). */
+  async upload<T>(url: string, body: FormData, onProgress: (fraction: number) => void, retry = true): Promise<T> {
+    const token = await this.auth.token(!retry);
+    onProgress(0);
+    const xhr = await new Promise<XMLHttpRequest>((ok, fail) => {
+      const x = new XMLHttpRequest();
+      x.open('POST', url);
+      x.setRequestHeader('Authorization', `Bearer ${token}`);
+      x.upload.onprogress = (e) => {
+        if (e.lengthComputable) onProgress(e.loaded / e.total);
+      };
+      x.onload = () => ok(x);
+      x.onerror = () => fail(new ApiError(0, 'No internet connection'));
+      x.send(body);
+    });
+    if (xhr.status === 401 && retry) return this.upload<T>(url, body, onProgress, false);
+    if (xhr.status < 200 || xhr.status >= 300) {
+      let msg = xhr.statusText || `Upload failed (${xhr.status})`;
+      try {
+        msg = JSON.parse(xhr.responseText)?.error?.message ?? msg;
+      } catch {
+        /* not json */
+      }
+      throw new ApiError(xhr.status, msg);
+    }
+    return JSON.parse(xhr.responseText) as T;
+  }
+
   post<T>(url: string, body: unknown): Promise<T> {
     return this.json<T>(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   }

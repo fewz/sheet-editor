@@ -17,5 +17,8 @@ export const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/drive',
 ];
 
+/** Drive folder for the receipt photos of laundry sheets. Can be changed per sheet in sheet settings. */
+export const LAUNDRY_PHOTO_FOLDER = { id: '1_wyshoia8K0Lv4BcLTicKVbEIEyu_zxn', name: 'Nota Transaksi Laundry' };
+
 /** How many rows a tab loads at most. Bigger tabs show a notice. */
 export const MAX_ROWS = 3000;

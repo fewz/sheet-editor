@@ -37,6 +37,8 @@ export interface Row {
 }
 
 export interface Table {
+  /** Text of the cells above the header row ("Pengeluaran Laundry L24 Jember"). */
+  title?: string;
   headerRowIndex: number;
   columns: Column[];
   rows: Row[];
@@ -165,7 +167,12 @@ export function buildTable(grid: RawCell[][], headerOverride?: number | null): T
     rows.push({ rowIndex, display: cells.map((c) => c?.formattedValue ?? ''), raw: cells.map(rawValue) });
   });
 
-  return { headerRowIndex, columns, rows, lastDataRowIndex };
+  const title = grid
+    .slice(0, headerRowIndex)
+    .flatMap((r) => (r ?? []).map((c) => c?.formattedValue ?? ''))
+    .filter((v) => v !== '')
+    .join(' ');
+  return { title, headerRowIndex, columns, rows, lastDataRowIndex };
 }
 
 /** Google Sheets date serial (days since 1899-12-30) to yyyy-mm-dd. */

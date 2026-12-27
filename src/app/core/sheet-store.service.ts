@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { DriveService, SheetFile } from './drive.service';
 import { CellInput, SheetsService, Tab } from './sheets.service';
+import { isLaundrySheet, resolvePhotoFolder } from './photo-folder';
 import { PrefsService, SheetSettings } from './prefs.service';
 import { Row, Table, buildTable, sameRow } from './table-model';
 
@@ -38,6 +39,10 @@ export class SheetStore {
   readonly truncated = signal(false);
 
   readonly canEdit = computed(() => !!this.file()?.canEdit && this.cachedAt() === null);
+
+  readonly isLaundry = computed(() => isLaundrySheet([this.file()?.name, this.tab()?.title, this.table()?.title]));
+  /** Where new photos of the open tab are uploaded. */
+  readonly photoFolder = computed(() => resolvePhotoFolder(this.settings(), this.isLaundry(), this.file()?.parentId ?? null));
 
   get spreadsheetId(): string | null {
     return this.file()?.id ?? null;
